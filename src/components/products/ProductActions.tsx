@@ -1,8 +1,10 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button, Dropdown, MenuProps } from 'antd';
 import { Plus, Download, Upload, Settings, ChevronDown } from 'lucide-react';
 
 const ProductActions: React.FC = () => {
+  const navigate = useNavigate();
   const moreActions: MenuProps['items'] = [
     { key: 'hide', label: 'Hide Selected' },
     { key: 'bulk-edit', label: 'Bulk Edit' },
@@ -18,7 +20,11 @@ const ProductActions: React.FC = () => {
           More Actions <ChevronDown size={14} className="ml-1" />
         </Button>
       </Dropdown>
-      <Button type="primary" icon={<Plus size={16} />}>
+      <Button
+        type="primary"
+        icon={<Plus size={16} />}
+        onClick={() => navigate('/add-product')}
+      >
         Add Product
       </Button>
     </div>

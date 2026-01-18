@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Store,
@@ -66,12 +67,26 @@ interface SidebarProps {
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ activeKey, onSelect }) => {
+  const navigate = useNavigate();
   const [expandedKeys, setExpandedKeys] = useState<string[]>(['products']);
 
   const toggleExpand = (key: string) => {
     setExpandedKeys((prev) =>
       prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
     );
+  };
+
+  const handleMenuClick = (key: string) => {
+    onSelect(key);
+    // Navigate based on menu key
+    const routeMap: Record<string, string> = {
+      dashboard: '/',
+      'product-list': '/products',
+      orders: '/orders',
+    };
+    if (routeMap[key]) {
+      navigate(routeMap[key]);
+    }
   };
 
   const renderMenuItem = (item: MenuItem, isChild = false) => {
@@ -87,7 +102,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeKey, onSelect }) => {
             if (hasChildren) {
               toggleExpand(item.key);
             } else {
-              onSelect(item.key);
+              handleMenuClick(item.key);
             }
           }}
         >
@@ -111,7 +126,12 @@ const Sidebar: React.FC<SidebarProps> = ({ activeKey, onSelect }) => {
   return (
     <aside className="w-64 bg-sidebar-background border-r border-sidebar-border h-screen fixed left-0 top-0 overflow-y-auto">
       {/* Logo */}
-      <div className="flex items-center gap-3 px-4 py-5 border-b border-sidebar-border">
+      <div
+        className="flex items-center gap-3 px-4 py-5 border-b border-sidebar-border cursor-pointer hover:bg-muted/50 transition-colors"
+        onClick={() => {
+          handleMenuClick('dashboard');
+        }}
+      >
         <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center">
           <LayoutDashboard className="text-primary-foreground" size={20} />
         </div>

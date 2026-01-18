@@ -1,7 +1,7 @@
-import ProductList from './ProductList';
+import Dashboard from './Dashboard';
 
 const Index = () => {
-  return <ProductList />;
+  return <Dashboard />;
 };
 
 export default Index;

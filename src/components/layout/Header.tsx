@@ -1,8 +1,11 @@
 import React from 'react';
 import { Badge, Avatar, Dropdown, MenuProps } from 'antd';
 import { Bell, ChevronDown, Store, CheckCircle } from 'lucide-react';
+import { useBranch } from '@/contexts/BranchContext';
 
 const Header: React.FC = () => {
+  const { selectedBranch, branches, setSelectedBranch, loading } = useBranch();
+
   const userMenuItems: MenuProps['items'] = [
     { key: 'profile', label: 'My Profile' },
     { key: 'settings', label: 'Settings' },
@@ -10,19 +13,35 @@ const Header: React.FC = () => {
     { key: 'logout', label: 'Logout' },
   ];
 
+  const branchMenuItems: MenuProps['items'] = branches.map((branch) => ({
+    key: branch.id,
+    label: `${branch.branchName} (${branch.merchant.organization.name})`,
+    onClick: () => setSelectedBranch(branch),
+  }));
+
   return (
     <header className="h-16 bg-card border-b border-border flex items-center justify-between px-6 sticky top-0 z-10">
       {/* Store Selector */}
       <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2 px-3 py-2 bg-secondary rounded-lg cursor-pointer hover:bg-secondary/80 transition-colors">
-          <Store size={18} className="text-primary" />
-          <span className="font-medium text-foreground">Main Store</span>
-          <span className="flex items-center gap-1 text-xs text-primary">
-            <CheckCircle size={12} />
-            Active
-          </span>
-          <ChevronDown size={16} className="text-muted-foreground" />
-        </div>
+        <Dropdown
+          menu={{ items: branchMenuItems }}
+          trigger={['click']}
+          disabled={loading || branches.length === 0}
+        >
+          <div className="flex items-center gap-2 px-3 py-2 bg-secondary rounded-lg cursor-pointer hover:bg-secondary/80 transition-colors">
+            <Store size={18} className="text-primary" />
+            <span className="font-medium text-foreground">
+              {loading ? 'Loading...' : selectedBranch?.branchName || 'Select Branch'}
+            </span>
+            {selectedBranch && (
+              <span className="flex items-center gap-1 text-xs text-primary">
+                <CheckCircle size={12} />
+                Active
+              </span>
+            )}
+            <ChevronDown size={16} className="text-muted-foreground" />
+          </div>
+        </Dropdown>
       </div>
 
       {/* Right Section */}

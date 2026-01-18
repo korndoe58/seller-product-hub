@@ -1,0 +1,63 @@
+// Order types for frontend (not dependent on Prisma)
+
+export enum OrderStatus {
+  DRAFT = 'DRAFT',
+  PENDING = 'PENDING',
+  CONFIRMED = 'CONFIRMED',
+  PROCESSING = 'PROCESSING',
+  SHIPPED = 'SHIPPED',
+  DELIVERED = 'DELIVERED',
+  CANCELLED = 'CANCELLED',
+  REFUNDED = 'REFUNDED',
+}
+
+export enum PaymentMethod {
+  CREDIT_LINE = 'CREDIT_LINE',
+  BANK_TRANSFER = 'BANK_TRANSFER',
+  CREDIT_CARD = 'CREDIT_CARD',
+  CASH = 'CASH',
+  OTHER = 'OTHER',
+}
+
+export enum PaymentStatus {
+  PENDING = 'PENDING',
+  SUBMITTED = 'SUBMITTED',
+  VERIFIED = 'VERIFIED',
+  REJECTED = 'REJECTED',
+  REFUNDED = 'REFUNDED',
+}
+
+export enum RejectReason {
+  INSUFFICIENT_AMOUNT = 'INSUFFICIENT_AMOUNT',
+  INVALID_REFERENCE = 'INVALID_REFERENCE',
+  SLIP_NOT_LEGIBLE = 'SLIP_NOT_LEGIBLE',
+  WRONG_ACCOUNT = 'WRONG_ACCOUNT',
+  OTHER = 'OTHER',
+}
+
+export enum MembershipStatus {
+  ACTIVE = 'ACTIVE',
+  INVITED = 'INVITED',
+  SUSPENDED = 'SUSPENDED',
+}
+
+export enum FulfillmentStatus {
+  NOT_STARTED = 'NOT_STARTED',
+  PARCELIZING = 'PARCELIZING',
+  READY_TO_SHIP = 'READY_TO_SHIP',
+  SHIPPED = 'SHIPPED',
+  DELIVERED = 'DELIVERED',
+}
+
+export enum ShippingRequestType {
+  PICKUP = 'PICKUP',
+  DROPOFF = 'DROPOFF',
+}
+
+export enum ShippingRequestStatus {
+  PENDING = 'PENDING',
+  SCHEDULED = 'SCHEDULED',
+  IN_TRANSIT = 'IN_TRANSIT',
+  COMPLETED = 'COMPLETED',
+  CANCELLED = 'CANCELLED',
+}

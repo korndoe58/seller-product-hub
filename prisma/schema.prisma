@@ -1,0 +1,370 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrgType {
+  BUYER
+  SELLER
+  BOTH
+}
+
+enum MembershipRole {
+  ADMIN
+  STAFF
+  PROCUREMENT
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+}
+
+enum OrderStatus {
+  DRAFT
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CREDIT_LINE
+  BANK_TRANSFER
+  CREDIT_CARD
+  CASH
+  CHEQUE
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  SUBMITTED
+  VERIFIED
+  REJECTED
+  REFUNDED
+}
+
+enum RejectReason {
+  INSUFFICIENT_AMOUNT
+  INVALID_REFERENCE
+  SLIP_NOT_LEGIBLE
+  WRONG_ACCOUNT
+  OTHER
+}
+
+enum FulfillmentStatus {
+  NOT_STARTED
+  PARCELIZING
+  READY_TO_SHIP
+  SHIPPED
+  DELIVERED
+}
+
+enum ShippingRequestType {
+  PICKUP
+  DROPOFF
+}
+
+enum ShippingRequestStatus {
+  PENDING
+  SCHEDULED
+  IN_TRANSIT
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  fullName  String
+  phone     String?
+  createdAt DateTime @default(now())
+
+  // Relations
+  memberships OrgMembership[]
+  orders      Order[]
+
+  @@map("users")
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  type      OrgType
+  taxId     String?
+  createdAt DateTime @default(now())
+
+  // Relations
+  memberships OrgMembership[]
+  merchant    Merchant?
+  orders      Order[]
+
+  @@index([type])
+  @@map("organizations")
+}
+
+model OrgMembership {
+  id        String            @id @default(cuid())
+  userId    String
+  orgId     String
+  role      MembershipRole
+  status    MembershipStatus  @default(ACTIVE)
+  isDefault Boolean           @default(false)
+  joinedAt  DateTime          @default(now())
+
+  // Relations
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, orgId])
+  @@index([userId])
+  @@index([orgId])
+  @@map("org_memberships")
+}
+
+model Merchant {
+  id           String   @id @default(cuid())
+  orgId        String   @unique
+  merchantCode String   @unique
+  displayName  String
+  createdAt    DateTime @default(now())
+
+  // Relations
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  branches     MerchantBranch[]
+
+  @@index([orgId])
+  @@map("merchants")
+}
+
+model MerchantBranch {
+  id         String   @id @default(cuid())
+  merchantId String
+  branchCode String
+  branchName String
+  addressId  String?
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  // Relations
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  address  Address? @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  orders   Order[]
+
+  @@unique([merchantId, branchCode])
+  @@index([merchantId])
+  @@index([addressId])
+  @@map("merchant_branches")
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  line1      String
+  subdistrict String?
+  district   String?
+  province   String?
+  postcode   String?
+  phone      String?
+  createdAt  DateTime @default(now())
+
+  // Relations
+  branches MerchantBranch[]
+
+  @@index([province])
+  @@map("addresses")
+}
+
+model Order {
+  id                String            @id @default(cuid())
+  qoNumber          String            @unique // Quotation/Order number
+  sellerBranchId    String
+  buyerOrgId        String?
+  buyerUserId       String?
+  buyerName         String            // Snapshot for history
+  status            OrderStatus       @default(DRAFT)
+  fulfillmentStatus FulfillmentStatus @default(NOT_STARTED)
+  paymentMethod     PaymentMethod
+  paymentStatus     PaymentStatus     @default(PENDING)
+  totalExVat        Decimal           @db.Decimal(12, 2)
+  totalVat          Decimal           @db.Decimal(12, 2)
+  totalIncVat       Decimal           @db.Decimal(12, 2)
+  quotationRef      String?           // Reference to quotation if exists
+  notes             String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  // Relations
+  sellerBranch      MerchantBranch    @relation(fields: [sellerBranchId], references: [id], onDelete: Restrict)
+  buyerOrg           Organization?     @relation(fields: [buyerOrgId], references: [id], onDelete: SetNull)
+  buyerUser          User?            @relation(fields: [buyerUserId], references: [id], onDelete: SetNull)
+  items              OrderItem[]
+  paymentEvidences   PaymentEvidence[]
+  parcels            Parcel[]
+  shippingRequests  ShippingRequest[]
+
+  @@index([sellerBranchId])
+  @@index([buyerOrgId])
+  @@index([buyerUserId])
+  @@index([status])
+  @@index([fulfillmentStatus])
+  @@index([paymentStatus])
+  @@index([qoNumber])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model PaymentEvidence {
+  id                String         @id @default(cuid())
+  orderId           String
+  evidenceUrl       String         // URL to uploaded file
+  mimeType          String
+  fileSize          Int            // in bytes
+  version           Int            @default(1)
+  paidAt            DateTime?
+  transferReference String?
+  bankName          String?
+  amountPaid        Decimal?       @db.Decimal(12, 2)
+  uploadedBy        String
+  uploadedAt        DateTime       @default(now())
+  replacedBy        String?
+  replacedAt        DateTime?
+
+  // Relations
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([uploadedBy])
+  @@map("payment_evidences")
+}
+
+model PaymentAuditLog {
+  id                String         @id @default(cuid())
+  orderId           String
+  paymentId         String?        // If separate payment table exists
+  action            String         // UPLOAD_SLIP, REPLACE_SLIP, REMOVE_SLIP, APPROVE_PAYMENT, REJECT_PAYMENT
+  performedBy       String
+  performedAt       DateTime       @default(now())
+  beforeStatus      PaymentStatus?
+  afterStatus       PaymentStatus?
+  reason            String?
+  remarks           String?
+  metadata          Json?          // Additional context
+
+  @@index([orderId])
+  @@index([performedBy])
+  @@index([performedAt])
+  @@map("payment_audit_logs")
+}
+
+model OrderItem {
+  id              String   @id @default(cuid())
+  orderId         String
+  productName     String   // Snapshot for history
+  productSku      String?  // Snapshot for history
+  quantity        Decimal  @db.Decimal(10, 2)
+  unit            String   // EA, SET, KG, etc.
+  priceExVat      Decimal  @db.Decimal(12, 2)
+  vatRate         Decimal  @db.Decimal(5, 2) // e.g., 7.00 for 7%
+  vatAmount       Decimal  @db.Decimal(12, 2)
+  lineTotalExVat  Decimal  @db.Decimal(12, 2)
+  lineTotalIncVat Decimal  @db.Decimal(12, 2)
+  createdAt       DateTime @default(now())
+
+  // Relations
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  parcelItems ParcelItem[]
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model Parcel {
+  id          String       @id @default(cuid())
+  orderId     String
+  parcelNumber String      // e.g., "P001", "P002" - unique per order
+  weight      Decimal?     @db.Decimal(10, 2) // in kg
+  dimensions  String?      // e.g., "30x20x15"
+  notes       String?
+  finalized   Boolean      @default(false)
+  finalizedAt DateTime?
+  finalizedBy String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Relations
+  order            Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  items            ParcelItem[]
+  shippingRequests ShippingRequestParcel[]
+
+  @@unique([orderId, parcelNumber])
+  @@index([orderId])
+  @@index([finalized])
+  @@map("parcels")
+}
+
+model ParcelItem {
+  id          String   @id @default(cuid())
+  parcelId    String
+  orderItemId String
+  quantity    Decimal  @db.Decimal(10, 2) // Quantity allocated to this parcel
+  createdAt   DateTime @default(now())
+
+  // Relations
+  parcel    Parcel    @relation(fields: [parcelId], references: [id], onDelete: Cascade)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+
+  @@unique([parcelId, orderItemId])
+  @@index([parcelId])
+  @@index([orderItemId])
+  @@map("parcel_items")
+}
+
+model ShippingRequest {
+  id          String                @id @default(cuid())
+  orderId     String
+  requestType ShippingRequestType
+  status      ShippingRequestStatus  @default(PENDING)
+  scheduledAt DateTime?
+  completedAt DateTime?
+  notes       String?
+  createdBy   String
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  // Relations
+  order   Order                  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  parcels ShippingRequestParcel[]
+
+  @@index([orderId])
+  @@index([status])
+  @@index([requestType])
+  @@index([createdAt])
+  @@map("shipping_requests")
+}
+
+model ShippingRequestParcel {
+  id                String          @id @default(cuid())
+  shippingRequestId String
+  parcelId          String
+
+  // Relations
+  shippingRequest ShippingRequest @relation(fields: [shippingRequestId], references: [id], onDelete: Cascade)
+  parcel          Parcel          @relation(fields: [parcelId], references: [id], onDelete: Cascade)
+
+  @@unique([shippingRequestId, parcelId])
+  @@index([shippingRequestId])
+  @@index([parcelId])
+  @@map("shipping_request_parcels")
+}

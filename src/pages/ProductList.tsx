@@ -5,7 +5,7 @@ import ProductFilters from '@/components/products/ProductFilters';
 import ProductTable from '@/components/products/ProductTable';
 import ProductTabs from '@/components/products/ProductTabs';
 import ProductActions from '@/components/products/ProductActions';
-import { mockProducts } from '@/data/mockProducts';
+import { useProducts } from '@/contexts/ProductContext';
 import { FilterState } from '@/types/product';
 
 const initialFilters: FilterState = {
@@ -16,12 +16,13 @@ const initialFilters: FilterState = {
 };
 
 const ProductList: React.FC = () => {
+  const { products } = useProducts();
   const [activeMenu, setActiveMenu] = useState('product-list');
   const [activeTab, setActiveTab] = useState('all');
   const [filters, setFilters] = useState<FilterState>(initialFilters);
 
   const filteredProducts = useMemo(() => {
-    return mockProducts.filter((product) => {
+    return products.filter((product) => {
       // Tab filter
       if (activeTab === 'active' && product.status !== 'active') return false;
       if (activeTab === 'inactive' && product.status !== 'inactive') return false;
@@ -58,14 +59,14 @@ const ProductList: React.FC = () => {
 
       return true;
     });
-  }, [activeTab, filters]);
+  }, [products, activeTab, filters]);
 
   const tabs = useMemo(() => {
-    const all = mockProducts.length;
-    const active = mockProducts.filter((p) => p.status === 'active').length;
-    const inactive = mockProducts.filter((p) => p.status === 'inactive').length;
-    const pending = mockProducts.filter((p) => p.status === 'pending').length;
-    const preorder = mockProducts.filter((p) => p.productType === 'Pre-order').length;
+    const all = products.length;
+    const active = products.filter((p) => p.status === 'active').length;
+    const inactive = products.filter((p) => p.status === 'inactive').length;
+    const pending = products.filter((p) => p.status === 'pending').length;
+    const preorder = products.filter((p) => p.productType === 'Pre-order').length;
 
     return [
       { key: 'all', label: 'All', count: all },
@@ -74,7 +75,7 @@ const ProductList: React.FC = () => {
       { key: 'pending', label: 'Pending', count: pending },
       { key: 'preorder', label: 'Pre-order', count: preorder },
     ];
-  }, []);
+  }, [products]);
 
   const resetFilters = () => {
     setFilters(initialFilters);
