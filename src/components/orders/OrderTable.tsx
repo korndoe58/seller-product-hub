@@ -278,6 +278,22 @@ const OrderTable: React.FC<OrderTableProps> = ({
   };
 
 
+  // Items to show in Product/Quantity (SHIPPED: only shipped products with shipped qty)
+  const getDisplayItems = (items: OrderItem[], order: Order): OrderItem[] => {
+    if (items.length === 0) return [];
+    if (order.status !== OrderStatus.SHIPPED || !order.shipmentNo) return items;
+    const shipmentProducts = getOrderProductsInShipment(order.id, order.shipmentNo);
+    if (shipmentProducts.length === 0) return items;
+    const map = new Map<string, number>();
+    shipmentProducts.forEach((sp) => map.set(sp.productKey, sp.quantity));
+    return items
+      .filter((item) => map.has(item.productSku || item.productName))
+      .map((item) => ({
+        ...item,
+        quantity: map.get(item.productSku || item.productName) || 0,
+      }));
+  };
+
   // Find matched items when product filter is active
   const getMatchedItems = (items: OrderItem[]) => {
     if (!productFilter) return [];
@@ -298,67 +314,37 @@ const OrderTable: React.FC<OrderTableProps> = ({
     });
   };
 
-  const renderProductSummary = (items: OrderItem[], order: Order) => {
-    if (items.length === 0) return <span className="text-muted-foreground">No items</span>;
-    
-    // For SHIPPED status, filter items to show only those included in the shipment
-    let displayItems = items;
-    if (order.status === OrderStatus.SHIPPED && order.shipmentNo) {
-      const shipmentProducts = getOrderProductsInShipment(order.id, order.shipmentNo);
-      if (shipmentProducts.length > 0) {
-        // Create a map of product keys to shipped quantities
-        const shippedProductMap = new Map<string, number>();
-        shipmentProducts.forEach((sp) => {
-          shippedProductMap.set(sp.productKey, sp.quantity);
-        });
-        
-        // Filter and map items to show only shipped products
-        displayItems = items.filter((item) => {
-          const key = item.productSku || item.productName;
-          return shippedProductMap.has(key);
-        }).map((item) => {
-          const key = item.productSku || item.productName;
-          const shippedQty = shippedProductMap.get(key) || 0;
-          return {
-            ...item,
-            quantity: shippedQty, // Show shipped quantity instead of full quantity
-          };
-        });
-      }
-    }
-    
-    if (displayItems.length === 0) {
-      return <span className="text-muted-foreground">No items in shipment</span>;
-    }
-    
-    const matchedItems = productFilter ? getMatchedItems(displayItems) : [];
-    const hasMatches = matchedItems.length > 0;
-    
-    if (displayItems.length === 1) {
-      const isMatched = hasMatches && matchedItems.includes(displayItems[0]);
-      return (
-        <div>
-          {isMatched && (
-            <Tag color="blue" className="mb-1 text-xs">Matched</Tag>
-          )}
-          <div className="font-medium">{displayItems[0].productName}</div>
-          {displayItems[0].productSku && (
-            <div className="text-xs text-muted-foreground">SKU: {displayItems[0].productSku}</div>
-          )}
-          {order.status === OrderStatus.SHIPPED && (
-            <div className="text-xs text-blue-600 mt-1">
-              Qty: {typeof displayItems[0].quantity === 'string' 
-                ? parseFloat(displayItems[0].quantity).toFixed(2)
-                : displayItems[0].quantity.toFixed(2)} {displayItems[0].unit}
-            </div>
-          )}
+  // Render a single product line (name, SKU, optional qty for SHIPPED)
+  const renderProductLine = (item: OrderItem, order: Order, isMatched: boolean) => (
+    <div className={isMatched ? 'bg-blue-50/50 -mx-1 px-1 rounded' : ''}>
+      {isMatched && <Tag color="blue" className="mb-0.5 text-xs">Matched</Tag>}
+      <div className="font-medium text-sm">{item.productName}</div>
+      {item.productSku && (
+        <div className="text-xs text-muted-foreground">SKU: {item.productSku}</div>
+      )}
+      {order.status === OrderStatus.SHIPPED && (
+        <div className="text-xs text-blue-600">
+          Qty: {typeof item.quantity === 'string'
+            ? parseFloat(item.quantity).toFixed(2)
+            : item.quantity.toFixed(2)} {item.unit}
         </div>
-      );
+      )}
+    </div>
+  );
+
+  const renderProductSummary = (items: OrderItem[], order: Order) => {
+    const displayItems = getDisplayItems(items, order);
+    if (displayItems.length === 0) {
+      return order.status === OrderStatus.SHIPPED
+        ? <span className="text-muted-foreground">No items in shipment</span>
+        : <span className="text-muted-foreground">No items</span>;
     }
 
-    // For orders with more than 1 item, show first item + "View all items" button
-    const firstItem = displayItems[0];
-    const firstItemMatched = hasMatches && matchedItems.includes(firstItem);
+    const matchedItems = productFilter ? getMatchedItems(displayItems) : [];
+    const hasMatches = matchedItems.length > 0;
+    const MAX_LIST = 3;
+    const showList = displayItems.slice(0, MAX_LIST);
+    const hasMore = displayItems.length > MAX_LIST;
 
     return (
       <div>
@@ -367,38 +353,29 @@ const OrderTable: React.FC<OrderTableProps> = ({
             {matchedItems.length} matched item{matchedItems.length !== 1 ? 's' : ''}
           </Tag>
         )}
-        <div className="font-medium">{firstItem.productName}</div>
-        {firstItem.productSku && (
-          <div className="text-xs text-muted-foreground">SKU: {firstItem.productSku}</div>
-        )}
-        {order.status === OrderStatus.SHIPPED && (
-          <div className="text-xs text-blue-600 mt-1">
-            Qty: {typeof firstItem.quantity === 'string' 
-              ? parseFloat(firstItem.quantity).toFixed(2)
-              : firstItem.quantity.toFixed(2)} {firstItem.unit}
+        <ul className="list-none pl-0 space-y-0">
+          {showList.map((item) => (
+            <li key={item.id} className="min-h-[2.5rem] py-1.5 border-b border-border/50 last:border-0 flex items-start">
+              {renderProductLine(item, order, hasMatches && matchedItems.includes(item))}
+            </li>
+          ))}
+        </ul>
+        {hasMore && (
+          <div className="mt-1.5">
+            <Button
+              type="link"
+              size="small"
+              icon={<ExternalLink size={14} />}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleViewAllItems(order);
+              }}
+              className="p-0 h-auto"
+            >
+              View all {displayItems.length} items
+            </Button>
           </div>
         )}
-        {hasMatches && !firstItemMatched && matchedItems.length > 0 && (
-          <div className="text-xs text-blue-600 mt-1">
-            Matched: {matchedItems[0].productName} 
-            {matchedItems[0].productSku && ` (${matchedItems[0].productSku})`}
-            {matchedItems.length > 1 && ` +${matchedItems.length - 1} more`}
-          </div>
-        )}
-        <div className="mt-1">
-          <Button
-            type="link"
-            size="small"
-            icon={<ExternalLink size={14} />}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleViewAllItems(order);
-            }}
-            className="p-0 h-auto"
-          >
-            View all {displayItems.length} items
-          </Button>
-        </div>
       </div>
     );
   };
@@ -635,7 +612,7 @@ const OrderTable: React.FC<OrderTableProps> = ({
     {
       title: 'Quantity',
       key: 'quantity',
-      width: 120,
+      width: 140,
       align: 'right',
       render: (_, record) => {
         if (record.isGroup) {
@@ -648,11 +625,28 @@ const OrderTable: React.FC<OrderTableProps> = ({
           }, 0);
           return <span className="font-medium">{totalQty.toFixed(2)}</span>;
         }
-        const totalQty = record.items.reduce((sum, item) => {
-          const qty = typeof item.quantity === 'string' ? parseFloat(item.quantity) : item.quantity;
-          return sum + qty;
-        }, 0);
-        return <span className="font-medium">{totalQty.toFixed(2)}</span>;
+        const displayItems = getDisplayItems(record.items, record);
+        if (displayItems.length === 0) return <span className="text-muted-foreground">-</span>;
+        const MAX_LIST = 3;
+        const showList = displayItems.slice(0, MAX_LIST);
+        const hasMore = displayItems.length > MAX_LIST;
+        return (
+          <ul className="list-none pl-0 space-y-0 text-right">
+            {showList.map((item) => {
+              const qty = typeof item.quantity === 'string' ? parseFloat(item.quantity) : item.quantity;
+              return (
+                <li key={item.id} className="min-h-[2.5rem] py-1.5 flex items-center justify-end border-b border-border/50 last:border-0 font-medium text-sm">
+                  {qty.toFixed(2)} {item.unit}
+                </li>
+              );
+            })}
+            {hasMore && (
+              <li className="min-h-[2.5rem] py-1.5 flex items-center justify-end border-b border-border/50 last:border-0 text-xs text-muted-foreground">
+                +{displayItems.length - MAX_LIST} more
+              </li>
+            )}
+          </ul>
+        );
       },
     },
     {
@@ -943,7 +937,7 @@ const OrderTable: React.FC<OrderTableProps> = ({
         />
       )}
 
-      {/* Order Items Drawer */}
+      {/* Order Items Modal (View all x items) */}
       {selectedOrderForDrawer && (
         <OrderItemsDrawer
           open={itemsDrawerOpen}
@@ -957,6 +951,9 @@ const OrderTable: React.FC<OrderTableProps> = ({
           showVatInclusive={showVatInclusive}
           formatCurrency={formatCurrency}
           productFilter={productFilter}
+          orderStatus={selectedOrderForDrawer.status}
+          shipmentNo={selectedOrderForDrawer.shipmentNo}
+          orderId={selectedOrderForDrawer.id}
         />
       )}
 

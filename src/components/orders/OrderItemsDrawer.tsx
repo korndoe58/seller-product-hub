@@ -1,6 +1,5 @@
 import React from 'react';
-import { Drawer, Button, Tag } from 'antd';
-import { X } from 'lucide-react';
+import { Modal, Button, Tag } from 'antd';
 import { getOrderProductsInShipment } from '@/data/shipmentStore';
 import { OrderStatus } from '@/types/order';
 
@@ -96,7 +95,7 @@ const OrderItemsDrawer: React.FC<OrderItemsDrawerProps> = ({
   const hasMatches = matchedItems.length > 0;
 
   return (
-    <Drawer
+    <Modal
       title={
         <div>
           <div className="font-semibold text-lg">Order Items</div>
@@ -112,17 +111,25 @@ const OrderItemsDrawer: React.FC<OrderItemsDrawerProps> = ({
           )}
         </div>
       }
-      placement="right"
-      width={600}
-      onClose={onClose}
       open={open}
-      extra={
-        <Button type="text" icon={<X size={16} />} onClick={onClose}>
-          Close
-        </Button>
-      }
+      onCancel={onClose}
+      footer={null}
+      width={700}
+      maskClosable={false}
+      getContainer={false}
+      style={{ top: 20 }}
+      styles={{
+        body: {
+          maxHeight: 'calc(100vh - 200px)',
+          overflowY: 'auto',
+          paddingBottom: 0,
+          display: 'flex',
+          flexDirection: 'column',
+        },
+      }}
     >
-      <div className="space-y-3">
+      <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 16 }}>
+        <div className="space-y-3">
         {displayItems.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             No items in shipment
@@ -171,14 +178,15 @@ const OrderItemsDrawer: React.FC<OrderItemsDrawerProps> = ({
           );
         })
         )}
-      </div>
-      <div className="mt-6 pt-4 border-t border-border">
-        <div className="flex justify-between items-center">
-          <span className="text-sm text-muted-foreground">Total Items:</span>
-          <span className="font-semibold">{displayItems.length}</span>
+        </div>
+        <div className="mt-6 pt-4 border-t border-border">
+          <div className="flex justify-between items-center">
+            <span className="text-sm text-muted-foreground">Total Items:</span>
+            <span className="font-semibold">{displayItems.length}</span>
+          </div>
         </div>
       </div>
-    </Drawer>
+    </Modal>
   );
 };
 
